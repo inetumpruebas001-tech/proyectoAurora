@@ -1,61 +1,154 @@
 # QE API Framework – Behave + requests, dirigido por Excel
 
-Framework BDD para pruebas de API: **un caso nuevo es una fila del Excel y un número en el `Examples`**,
-sin escribir Python. Ambientes como en Postman (`{{baseUrl}}`, `{{semillero}}`…), evidencia en **Word**,
-reporte **HTML**, estados en la **Test Execution de Xray**, evidencias ordenadas para **SharePoint**, pipeline en
-**GitHub Actions** (o Azure DevOps) y registro opcional en **Azure Table Storage** con la clave en **Key Vault**. Incluye kit de **GitHub Copilot** (instrucciones, skills, agente y MCP) y una
-**compuerta de buenas prácticas** que corre en el pre-commit y en el pipeline.
+Framework BDD para pruebas de API: **un caso nuevo es una fila del Excel y un número en el `Examples`**, sin escribir Python.
 
-Viene **vacío a propósito**: solo un escenario de ejemplo (`@Ejemplo`, estado de la API). Los escenarios
-de cada historia los crea el QE con Copilot + MCP (`/de-historia-a-automatizacion`). Objetivo de práctica:
-**Aurora Vida** (API en Render, contrato en GitHub Pages).
+Ambientes como en Postman (`{{baseUrl}}`, `{{semillero}}`), evidencia en **Word**, reporte **HTML**, estados en la **Test Execution de Xray**, evidencias ordenadas para **SharePoint**, pipeline en **GitHub Actions** (o Azure DevOps) y registro opcional en **Azure Table Storage** con la clave en **Key Vault**.
+
+Incluye kit de **GitHub Copilot** (instrucciones, skills, agente y MCP) y una **compuerta de buenas prácticas** que corre en el pre-commit y en el pipeline.
+
+Viene **vacío a propósito**: solo un escenario de ejemplo (`@Ejemplo`, estado de la API). Los escenarios de cada historia los crea el QE con Copilot + MCP (`/de-historia-a-automatizacion`).
+
+Objetivo de práctica: **Aurora Vida** (API en Render, contrato en GitHub Pages).
 
 ---
 
-## 1. Requisitos
+## Flujo rápido
 
-Python **3.12.x**, Git, VS Code + GitHub Copilot. (Con 3.13/3.14 fallan dependencias fijadas.)
+1. Instalar dependencias.
+2. Configurar el ambiente.
+3. Ejecutar `--dry-run`.
+4. Ejecutar por tag.
+5. Revisar reportes.
+
+## Primer arranque
+
+Si es la primera vez que usas el proyecto:
 
 ```powershell
-py -3.12 -m venv venv  (de no reconocer ejecutar python -m venv venv)
+py -3.12 -m venv venv
+
 .\venv\Scripts\python.exe -m pip install --upgrade pip
 .\venv\Scripts\python.exe -m pip install -r requirements.txt
 .\venv\Scripts\python.exe -m pip install -r tools\mcp_framework\requirements-mcp.txt
-Para verificar behave: .\venv\Scripts\python.exe -m behave --version
-git config core.hooksPath .githooks          # activa la compuerta en cada commit
+.\venv\Scripts\python.exe -m pip install docxtpl
+
+.\venv\Scripts\python.exe -m behave --dry-run
 ```
 
-No copies el `venv` de otra PC. Si `Activate.ps1` está bloqueado no lo necesitas: usa
-`.\venv\Scripts\python.exe`. Diagnóstico: `.\venv\Scripts\python.exe tools\mcp_framework\server.py diagnosticar_entorno`.
+Si el `dry-run` finaliza sin errores, el framework está listo para usarse.
 
-## 2. Ambientes (`config/ambientes.json`)
+Si aparece algún error de dependencias, revisar la sección **Problemas conocidos**.
+
+# 1. Requisitos
+
+- Python **3.12.x**
+- Git
+- VS Code + GitHub Copilot
+
+> Con Python 3.13 o superior pueden fallar dependencias fijadas por el proyecto.
+
+### Instalación
+
+```powershell
+py -3.12 -m venv venv
+
+# Si el comando anterior no es reconocido:
+python -m venv venv
+
+.\venv\Scripts\python.exe -m pip install --upgrade pip
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+.\venv\Scripts\python.exe -m pip install -r tools\mcp_framework\requirements-mcp.txt
+.\venv\Scripts\python.exe -m pip install docxtpl
+```
+
+### Configuración inicial
+
+```powershell
+git config core.hooksPath .githooks
+```
+
+### Verificaciones
+
+```powershell
+.\venv\Scripts\python.exe -m behave --version
+.\venv\Scripts\python.exe -m pip show docxtpl
+.\venv\Scripts\python.exe -c "import docxtpl; print(docxtpl.__version__)"
+```
+
+### Diagnóstico
+
+```powershell
+.\venv\Scripts\python.exe tools\mcp_framework\server.py diagnosticar_entorno
+
+.\venv\Scripts\python.exe -m behave --dry-run
+```
+
+### Problemas conocidos
+
+Si durante la ejecución aparece:
+
+```text
+ModuleNotFoundError: No module named 'docxtpl'
+```
+
+Instalar manualmente la dependencia:
+
+```powershell
+.\venv\Scripts\python.exe -m pip install docxtpl
+```
+
+# 2. Ambientes (`config/ambientes.json`)
 
 Un bloque por ambiente, igual que los environments de Postman:
 
 | Clave | Para qué |
-|---|---|
+|---------|---------|
 | `baseUrl` | URL base del servicio. Obligatoria. |
-| `semillero` | Valor del header `X-Semillero`: aísla tus datos y tu reloj de pruebas |
-| `salud` | Ruta que se llama antes de empezar hasta recibir 200 (Render gratuito se duerme) |
-| `espera_despertar_seg` | Cuánto esperar a que despierte (por defecto 120) |
-| `bloqueado` | `true` en PROD: no corre salvo `PERMITIR_AMBIENTE_BLOQUEADO=si` |
+| `semillero` | Valor del header `X-Semillero`. Aísla tus datos y tu reloj de pruebas. |
+| `salud` | Ruta que se llama antes de empezar hasta recibir 200. |
+| `espera_despertar_seg` | Cuánto esperar a que despierte (por defecto 120). |
+| `bloqueado` | `true` en PROD: no corre salvo `PERMITIR_AMBIENTE_BLOQUEADO=si`. |
 
 - Se elige con la variable de entorno `AMBIENTE` (`local`, `dev`, `certi`) o `ambiente` en `service.properties`.
-- Cualquier clave se sobrescribe con una variable de entorno en MAYÚSCULAS: `SEMILLERO`, `BASEURL`.
-- **CERTI y PROD están vacíos**: completa `baseUrl` cuando tengas la URL.
+- Las variables de entorno tienen prioridad sobre los valores definidos en `config/ambientes.json`.
+- **CERTI** y **PROD** se entregan sin configurar. Completa `baseUrl` cuando dispongas de la URL correspondiente.
 - No pongas aquí tokens ni claves: este archivo se sube al repositorio.
 
-## 3. Ejecutar
+# 3. Ejecutar
+
+Los tags disponibles se encuentran en los archivos `.feature` del proyecto.
+
+> Ejecutar desde la raíz del proyecto con el entorno virtual creado.
+>
+> **Importante:** Siempre ejecutar por tag. No ejecutar la suite completa.
 
 ```powershell
 $env:AMBIENTE  = "dev"
-$env:SEMILLERO = "jmq"                       # opcional: tu semillero (por defecto qe-auto)
+$env:SEMILLERO = "jmq" # opcional: por defecto qe-auto
+
 .\venv\Scripts\python.exe -m behave --tags=@Ejemplo
-.\venv\Scripts\python.exe -m behave --dry-run          # valida que todos los steps existan
+
+.\venv\Scripts\python.exe -m behave --dry-run
 ```
 
-Siempre por tag, nunca la suite completa. Salidas: `src/test/reports/report-<fecha>/` (HTML + un Word
-por caso) y `output.xml` (JUnit).
+## Ejemplos de tags
+
+Los tags suelen seguir las convenciones:
+
+- `@HUxx` para historias de usuario.
+- `@xc-*` para agrupación de casos.
+- `@pg-*` para agrupación funcional.
+
+```powershell
+.\venv\Scripts\python.exe -m behave --tags=@Ejemplo
+
+.\venv\Scripts\python.exe -m behave --tags=@xc-plantilla_api
+```
+
+## Salidas
+
+- `src/test/reports/report-<fecha>/` (HTML + un Word por caso)
+- `output.xml` (JUnit)
 
 ## 4. Crear los escenarios de una historia (con Copilot + MCP)
 
@@ -69,9 +162,10 @@ por caso) y `output.xml` (JUnit).
 4. Copilot valida cada fila (`validar_fila_excel`), crea el `.feature`, lo valida y lo ejecuta por tag
    (`ejecutar_escenarios`). Si algo falla, `diagnosticar-fallo` dice si es dato, ambiente o bug.
 5. Revisa los valores esperados contra las reglas de la historia: el agente puede equivocarse en un
-   cálculo o saltarse un límite. Lo que se espera sale de la historia, nunca de lo que respondió la API.
+   cálculo o saltarse un límite. Los resultados esperados deben definirse a partir de las reglas de negocio descritas en la historia y no construirse a partir de la respuesta obtenida por la API.
 
 Reglas del Excel (la hoja **Leeme** las explica con ejemplos):
+Todas las configuraciones funcionales del caso se realizan en el Excel; no es necesario crear nuevos steps en Python.
 
 | Columna | Ejemplo |
 |---|---|
@@ -95,8 +189,15 @@ Se resuelven las `$ref` internas y las diferencias de OpenAPI 3.0 (`nullable`). 
 *"se valida la estructura del response…"*: no hace falta un step nuevo.
 
 Variables `{{...}}` en cualquier columna. Orden: guardadas con `GlobalVariables` → del ambiente →
-dinámicas (`{{hoy}}`, `{{hoy+30}}`, `{{hoy-1}}`, `{{hoy-18a}}`, `{{hoy+30:dd/mm/aaaa}}`, `{{uuid}}`, `{{aleatorio}}`). Si falta una, el caso
-falla con `Variables sin valor en la fila N: ...` y la petición no sale.
+dinámicas (`{{hoy}}`, `{{hoy+30}}`, `{{hoy-1}}`, `{{hoy-18a}}`, `{{hoy+30:dd/mm/aaaa}}`, `{{uuid}}`, `{{aleatorio}}`). Si falta una, el caso falla con `Variables sin valor en la fila N: ...` y la petición no sale.
+
+### Buenas prácticas
+
+- Utilizar siempre `{{baseUrl}}` en lugar de URLs escritas manualmente.
+- Utilizar datos ficticios en todos los escenarios.
+- Evitar dependencias entre filas, salvo mediante `GlobalVariables`.
+- Mantener los datos esperados alineados con la historia de usuario y no con respuestas obtenidas previamente.
+- Ejecutar siempre `--dry-run` después de crear o modificar features.
 
 Escenario para una historia (mismos steps que `ejemplo_api.feature`; el paso que guarda variables va justo después del status):
 
@@ -125,7 +226,7 @@ y le asocia los casos. El framework **no crea nada en Xray**: ordena las evidenc
 
 1. **Clave en el Excel:** el `Escenario` empieza con la clave del caso: `TAP-4234 - Cotiza con edad mínima`.
    El Word sale como `TAP-4234-PASSED.docx`. `validar_fila_excel` avisa si falta o se repite.
-2. **Ejecuta** por tag en el ambiente de la Test Execution (`$env:AMBIENTE="dev"`).
+2. **Ejecuta** por tag en el ambiente de la Test Execution (`$env:AMBIENTE="dev"`). La ejecución local genera las evidencias (HTML, Word y JUnit). La actualización de estados en Xray solo ocurre después de la confirmación explícita del usuario.
 3. **`/cerrar-ejecucion TAP-4000 TAP-5000`** (Test Plan y Test Execution):
    - arma `evidencias_sharepoint/TAP-4000/TAP-5000/` con `TAP-4234.docx`, … y `resumen.md`/`resumen.csv`:
      arrastra la carpeta `TAP-4000` al SharePoint;
@@ -155,6 +256,7 @@ Run workflow*: ambiente, tags, Test Plan, Test Execution) o programado de lunes 
   (y `AZURE_STORAGE_ACCOUNT_KEY` si registras en Azure Table); variables `TAGS_REGRESION`,
   `XRAY_TEST_PLAN`, `XRAY_TE_DEV` (Test Execution de la regresión programada) y, para la tabla,
   `LOG_TABLA=true`, `AZURE_STORAGE_ACCOUNT_NAME`, `AZURE_TABLE_NAME`.
+
 
 ## 7. Azure DevOps (alternativa)
 
@@ -195,4 +297,8 @@ git add . ; git commit -m "HU-02: casos de emisión"
 git push -u origin feature/HU-02-emision    # luego Pull Request a develop
 ```
 
-Datos: solo datos ficticios. Nada de datos de clientes reales en Excel, features ni commits.
+### Consideraciones de seguridad
+- Utilizar únicamente datos ficticios.
+- No almacenar datos de clientes reales en Excel, features, reportes o commits.
+- No almacenar credenciales, tokens, secretos ni claves de acceso en archivos del repositorio.
+- Si una credencial se expone accidentalmente, debe rotarse inmediatamente.
