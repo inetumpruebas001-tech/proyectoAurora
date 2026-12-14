@@ -161,8 +161,7 @@ Los tags suelen seguir las convenciones:
    existentes, y guarda un respaldo en `.respaldo_excel/`. Cierra el Excel antes de confirmar.
 4. Copilot valida cada fila (`validar_fila_excel`), crea el `.feature`, lo valida y lo ejecuta por tag
    (`ejecutar_escenarios`). Si algo falla, `diagnosticar-fallo` dice si es dato, ambiente o bug.
-5. Revisa los valores esperados contra las reglas de la historia: el agente puede equivocarse en un
-   cálculo o saltarse un límite. Los resultados esperados deben definirse a partir de las reglas de negocio descritas en la historia y no construirse a partir de la respuesta obtenida por la API.
+5. Revisa los valores esperados contra las reglas de la historia: el agente puede equivocarse en un  cálculo o saltarse un límite. Los resultados esperados deben definirse a partir de las reglas de negocio descritas en la historia y no construirse a partir de la respuesta obtenida por la API.
 
 Reglas del Excel (la hoja **Leeme** las explica con ejemplos):
 Todas las configuraciones funcionales del caso se realizan en el Excel; no es necesario crear nuevos steps en Python.
